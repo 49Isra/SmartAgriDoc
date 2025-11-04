@@ -1,8 +1,12 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
-import '../../core/constants/app_constants.dart';
 import '../../routes/app_routes.dart';
-import '../widgets/result_tile.dart';
+import '../../services/plant_disease_service.dart';
+import '../../models/prediction_result.dart';
+import '../../data/disease_info.dart';
+import '../../data/local_db.dart';
+import '../widgets/confidence_bar.dart';
+import '../widgets/custom_button.dart';
 
 class AnalysisScreen extends StatefulWidget {
   final String? imagePath;
@@ -17,53 +21,123 @@ class AnalysisScreen extends StatefulWidget {
 class _AnalysisScreenState extends State<AnalysisScreen> {
   bool _isAnalyzing = false;
   bool _analysisComplete = false;
-  List<Map<String, dynamic>> _results = [];
+  List<PredictionResult> _results = [];
+  String? _errorMessage;
 
   @override
   void initState() {
     super.initState();
     // Auto-start analysis if image is provided
     if (widget.imagePath != null) {
-      _startAnalysis();
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        _startAnalysis();
+      });
     }
   }
 
   Future<void> _startAnalysis() async {
+    if (widget.imagePath == null) return;
+
     setState(() {
       _isAnalyzing = true;
       _analysisComplete = false;
+      _results = [];
+      _errorMessage = null;
     });
 
-    // Simulate analysis delay (placeholder for actual AI model)
-    await Future.delayed(const Duration(seconds: 2));
+    try {
+      // Ensure model is loaded
+      if (!PlantDiseaseService.isLoaded) {
+        await PlantDiseaseService.loadModel();
+      }
 
-    // Dummy analysis results
-    final cropDiseases =
-        AppConstants.commonDiseases[widget.cropType] ??
-        AppConstants.commonDiseases['Tomato']!;
+      // Run model inference
+      final predictions = await PlantDiseaseService.predict(widget.imagePath!);
 
-    setState(() {
-      _results = [
-        {
-          'diseaseName': cropDiseases[0],
-          'confidence': 0.85,
-          'severity': 'High',
-          'recommendation':
-              'Apply fungicide immediately. Remove infected leaves. Increase spacing between plants.',
-        },
-        {
-          'diseaseName': cropDiseases.length > 1
-              ? cropDiseases[1]
-              : cropDiseases[0],
-          'confidence': 0.62,
-          'severity': 'Medium',
-          'recommendation':
-              'Monitor plant closely. Apply preventive treatment.',
-        },
-      ];
-      _isAnalyzing = false;
-      _analysisComplete = true;
-    });
+      // Enhance predictions with disease info and recommendations
+      final enhancedResults = predictions.map((prediction) {
+        // Extract disease name from full label (e.g., "Tomato - Early Blight" -> "Early Blight")
+        final diseaseNameParts = prediction.diseaseName.split(' - ');
+        final diseaseName = diseaseNameParts.length > 1
+            ? diseaseNameParts[1]
+            : prediction.diseaseName;
+
+        final diseaseInfo = DiseaseInfo.getDiseaseInfo(diseaseName);
+        final recommendation = _getRecommendation(
+          diseaseName,
+          prediction.severity,
+          diseaseInfo,
+        );
+
+        return PredictionResult(
+          diseaseName: prediction.diseaseName, // Keep full name for display
+          confidence: prediction.confidence,
+          severity: prediction.severity,
+          recommendation: recommendation,
+          timestamp: prediction.timestamp,
+        );
+      }).toList();
+
+      // Save to local database
+      if (enhancedResults.isNotEmpty) {
+        try {
+          await LocalDB.saveAnalysis({
+            'image_path': widget.imagePath!,
+            'crop_type': widget.cropType ?? 'Unknown',
+            'disease_name': enhancedResults[0].diseaseName,
+            'confidence': enhancedResults[0].confidence,
+            'analysis_date': DateTime.now().toIso8601String(),
+            'recommendations': enhancedResults[0].recommendation ?? '',
+          });
+        } catch (e) {
+          print('Failed to save analysis: $e');
+        }
+      }
+
+      setState(() {
+        _results = enhancedResults;
+        _isAnalyzing = false;
+        _analysisComplete = true;
+      });
+    } catch (e) {
+      setState(() {
+        _isAnalyzing = false;
+        _analysisComplete = false;
+        _errorMessage = 'Analysis failed: ${e.toString()}';
+      });
+
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(_errorMessage!),
+            backgroundColor: Colors.red,
+            duration: const Duration(seconds: 4),
+          ),
+        );
+      }
+    }
+  }
+
+  String _getRecommendation(
+    String diseaseName,
+    String severity,
+    dynamic diseaseInfo,
+  ) {
+    if (diseaseInfo != null && diseaseInfo.treatment.isNotEmpty) {
+      final treatments = diseaseInfo.treatment.take(3).join('. ');
+      return treatments;
+    }
+
+    // Fallback recommendations
+    final baseRecommendation = 'Apply appropriate treatment for $diseaseName.';
+
+    if (severity == 'High') {
+      return '$baseRecommendation Immediate action required. Remove infected leaves and apply fungicide.';
+    } else if (severity == 'Medium') {
+      return '$baseRecommendation Monitor closely and apply preventive treatment.';
+    } else {
+      return '$baseRecommendation Continue monitoring. Apply treatment if symptoms worsen.';
+    }
   }
 
   @override
@@ -79,24 +153,27 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
           children: [
             // Image Preview
             if (widget.imagePath != null)
-              Container(
-                height: 250,
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(16),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withOpacity(0.1),
-                      blurRadius: 8,
-                      offset: const Offset(0, 2),
+              Hero(
+                tag: 'analysis_image_${widget.imagePath}',
+                child: Container(
+                  height: 250,
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(16),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withOpacity(0.1),
+                        blurRadius: 8,
+                        offset: const Offset(0, 2),
+                      ),
+                    ],
+                  ),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(16),
+                    child: Image.file(
+                      File(widget.imagePath!),
+                      fit: BoxFit.cover,
+                      width: double.infinity,
                     ),
-                  ],
-                ),
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(16),
-                  child: Image.file(
-                    File(widget.imagePath!),
-                    fit: BoxFit.cover,
-                    width: double.infinity,
                   ),
                 ),
               ),
@@ -140,10 +217,53 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
             if (_isAnalyzing)
               Column(
                 children: [
-                  CircularProgressIndicator(color: theme.colorScheme.primary),
+                  CircularProgressIndicator(
+                    color: theme.colorScheme.primary,
+                    strokeWidth: 3,
+                  ),
                   const SizedBox(height: 16),
                   Text('Analyzing image...', style: theme.textTheme.bodyLarge),
+                  const SizedBox(height: 8),
+                  Text(
+                    'This may take a few seconds',
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: theme.colorScheme.onSurface.withOpacity(0.6),
+                    ),
+                  ),
                 ],
+              )
+            else if (_errorMessage != null)
+              Card(
+                color: Colors.red.withOpacity(0.1),
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    children: [
+                      Icon(Icons.error_outline, size: 48, color: Colors.red),
+                      const SizedBox(height: 8),
+                      Text(
+                        'Analysis Error',
+                        style: theme.textTheme.titleMedium?.copyWith(
+                          color: Colors.red,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        _errorMessage!,
+                        style: theme.textTheme.bodyMedium,
+                        textAlign: TextAlign.center,
+                      ),
+                      const SizedBox(height: 16),
+                      CustomButton(
+                        text: 'Try Again',
+                        icon: Icons.refresh,
+                        onPressed: _startAnalysis,
+                        width: double.infinity,
+                      ),
+                    ],
+                  ),
+                ),
               )
             else if (_analysisComplete)
               Column(
@@ -153,6 +273,13 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
                     'Detection Results',
                     style: theme.textTheme.headlineSmall?.copyWith(
                       fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    'Top ${_results.length} predictions',
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: theme.colorScheme.onSurface.withOpacity(0.6),
                     ),
                   ),
                   const SizedBox(height: 16),
@@ -185,14 +312,134 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
                       ),
                     )
                   else
-                    ..._results.map(
-                      (result) => ResultTile(
-                        diseaseName: result['diseaseName'] as String,
-                        confidence: result['confidence'] as double,
-                        severity: result['severity'] as String,
-                        recommendation: result['recommendation'] as String?,
-                      ),
-                    ),
+                    ..._results.asMap().entries.map((entry) {
+                      final index = entry.key;
+                      final result = entry.value;
+                      final diseaseInfo = DiseaseInfo.getDiseaseInfo(
+                        result.diseaseName,
+                      );
+
+                      return Card(
+                        margin: const EdgeInsets.only(bottom: 12),
+                        child: Padding(
+                          padding: const EdgeInsets.all(16),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              // Rank badge
+                              Row(
+                                mainAxisAlignment:
+                                    MainAxisAlignment.spaceBetween,
+                                children: [
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 8,
+                                      vertical: 4,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: theme.colorScheme.primary
+                                          .withOpacity(0.1),
+                                      borderRadius: BorderRadius.circular(4),
+                                    ),
+                                    child: Text(
+                                      '#${index + 1}',
+                                      style: theme.textTheme.bodySmall
+                                          ?.copyWith(
+                                            color: theme.colorScheme.primary,
+                                            fontWeight: FontWeight.bold,
+                                          ),
+                                    ),
+                                  ),
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 8,
+                                      vertical: 4,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: _getSeverityColor(
+                                        result.severity,
+                                      ).withOpacity(0.2),
+                                      borderRadius: BorderRadius.circular(6),
+                                    ),
+                                    child: Text(
+                                      result.severity.toUpperCase(),
+                                      style: TextStyle(
+                                        color: _getSeverityColor(
+                                          result.severity,
+                                        ),
+                                        fontSize: 10,
+                                        fontWeight: FontWeight.bold,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 12),
+                              // Disease name
+                              Text(
+                                result.diseaseName,
+                                style: theme.textTheme.titleMedium?.copyWith(
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                              const SizedBox(height: 12),
+                              // Confidence bar
+                              ConfidenceBar(
+                                confidence: result.confidence,
+                                showPercentage: true,
+                              ),
+                              if (result.recommendation != null) ...[
+                                const SizedBox(height: 12),
+                                Container(
+                                  padding: const EdgeInsets.all(12),
+                                  decoration: BoxDecoration(
+                                    color: theme.colorScheme.primary
+                                        .withOpacity(0.1),
+                                    borderRadius: BorderRadius.circular(8),
+                                  ),
+                                  child: Row(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Icon(
+                                        Icons.lightbulb_outline,
+                                        size: 16,
+                                        color: theme.colorScheme.primary,
+                                      ),
+                                      const SizedBox(width: 8),
+                                      Expanded(
+                                        child: Text(
+                                          result.recommendation!,
+                                          style: theme.textTheme.bodySmall,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ],
+                              const SizedBox(height: 12),
+                              // View treatment info button
+                              if (diseaseInfo != null)
+                                CustomButton(
+                                  text: 'View Treatment Info',
+                                  icon: Icons.info_outline,
+                                  onPressed: () {
+                                    Navigator.pushNamed(
+                                      context,
+                                      AppRoutes.cropInfo,
+                                      arguments: {
+                                        'diseaseName': result.diseaseName,
+                                      },
+                                    );
+                                  },
+                                  width: double.infinity,
+                                  isOutlined: true,
+                                ),
+                            ],
+                          ),
+                        ),
+                      );
+                    }),
 
                   const SizedBox(height: 24),
 
@@ -221,7 +468,7 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
                           ),
                           const SizedBox(height: 8),
                           Text(
-                            'These results are based on visual analysis. For accurate diagnosis, consult with an agricultural expert.',
+                            'These results are based on AI analysis. For accurate diagnosis, consult with an agricultural expert.',
                             style: theme.textTheme.bodyMedium,
                           ),
                         ],
@@ -231,10 +478,11 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
                 ],
               )
             else
-              ElevatedButton.icon(
+              CustomButton(
+                text: 'Start Analysis',
+                icon: Icons.play_arrow,
                 onPressed: _startAnalysis,
-                icon: const Icon(Icons.play_arrow),
-                label: const Text('Start Analysis'),
+                width: double.infinity,
               ),
           ],
         ),
@@ -245,11 +493,24 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
                 Navigator.pushReplacementNamed(context, AppRoutes.imageInput);
               },
               icon: const Icon(Icons.camera_alt),
-              label: const Text('Try Another Image'),
+              label: const Text('Analyze Another'),
               backgroundColor: theme.colorScheme.primary,
               foregroundColor: theme.colorScheme.onPrimary,
             )
           : null,
     );
+  }
+
+  Color _getSeverityColor(String severity) {
+    switch (severity.toLowerCase()) {
+      case 'high':
+        return Colors.red;
+      case 'medium':
+        return Colors.orange;
+      case 'low':
+        return Colors.yellow;
+      default:
+        return Colors.grey;
+    }
   }
 }

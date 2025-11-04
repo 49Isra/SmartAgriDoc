@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 import '../../core/constants/app_constants.dart';
+import '../../data/disease_info.dart';
 
 class CropInfoScreen extends StatefulWidget {
   final String? cropType;
+  final String? diseaseName;
 
-  const CropInfoScreen({super.key, this.cropType});
+  const CropInfoScreen({super.key, this.cropType, this.diseaseName});
 
   @override
   State<CropInfoScreen> createState() => _CropInfoScreenState();
@@ -18,6 +20,16 @@ class _CropInfoScreenState extends State<CropInfoScreen> {
   void initState() {
     super.initState();
     _selectedCrop = widget.cropType;
+
+    // If disease name is provided, show disease info directly
+    if (widget.diseaseName != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        final diseaseInfo = DiseaseInfo.getDiseaseInfo(widget.diseaseName!);
+        if (diseaseInfo != null) {
+          _showDiseaseInfo(context, widget.diseaseName!, '');
+        }
+      });
+    }
   }
 
   @override
@@ -300,6 +312,8 @@ class _CropInfoScreenState extends State<CropInfoScreen> {
   }
 
   void _showDiseaseInfo(BuildContext context, String disease, String crop) {
+    final diseaseInfo = DiseaseInfo.getDiseaseInfo(disease);
+
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
@@ -335,33 +349,62 @@ class _CropInfoScreenState extends State<CropInfoScreen> {
                     fontWeight: FontWeight.bold,
                   ),
                 ),
-                const SizedBox(height: 8),
-                Text(
-                  'Common in $crop',
-                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                    color: Theme.of(
-                      context,
-                    ).colorScheme.onSurface.withOpacity(0.6),
+                if (crop.isNotEmpty) ...[
+                  const SizedBox(height: 8),
+                  Text(
+                    'Common in $crop',
+                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                      color: Theme.of(
+                        context,
+                      ).colorScheme.onSurface.withOpacity(0.6),
+                    ),
                   ),
-                ),
+                ],
+                if (diseaseInfo != null) ...[
+                  const SizedBox(height: 16),
+                  Text(
+                    diseaseInfo.description,
+                    style: Theme.of(context).textTheme.bodyMedium,
+                  ),
+                ],
                 const SizedBox(height: 24),
-                _buildInfoSection(
-                  context,
-                  'Symptoms',
-                  '• Brown spots on leaves\n• Yellowing of foliage\n• Wilting in advanced stages\n• Reduced yield',
-                ),
-                const SizedBox(height: 16),
-                _buildInfoSection(
-                  context,
-                  'Prevention',
-                  '• Rotate crops regularly\n• Use disease-resistant varieties\n• Maintain proper spacing\n• Remove infected plants promptly',
-                ),
-                const SizedBox(height: 16),
-                _buildInfoSection(
-                  context,
-                  'Treatment',
-                  '• Apply recommended fungicides\n• Improve air circulation\n• Adjust watering schedule\n• Consult agricultural expert for severe cases',
-                ),
+                if (diseaseInfo != null) ...[
+                  _buildInfoSection(
+                    context,
+                    'Symptoms',
+                    diseaseInfo.symptoms.map((s) => '• $s').join('\n'),
+                  ),
+                  const SizedBox(height: 16),
+                  _buildInfoSection(
+                    context,
+                    'Prevention',
+                    diseaseInfo.prevention.map((p) => '• $p').join('\n'),
+                  ),
+                  const SizedBox(height: 16),
+                  _buildInfoSection(
+                    context,
+                    'Treatment',
+                    diseaseInfo.treatment.map((t) => '• $t').join('\n'),
+                  ),
+                ] else ...[
+                  _buildInfoSection(
+                    context,
+                    'Symptoms',
+                    '• Brown spots on leaves\n• Yellowing of foliage\n• Wilting in advanced stages\n• Reduced yield',
+                  ),
+                  const SizedBox(height: 16),
+                  _buildInfoSection(
+                    context,
+                    'Prevention',
+                    '• Rotate crops regularly\n• Use disease-resistant varieties\n• Maintain proper spacing\n• Remove infected plants promptly',
+                  ),
+                  const SizedBox(height: 16),
+                  _buildInfoSection(
+                    context,
+                    'Treatment',
+                    '• Apply recommended fungicides\n• Improve air circulation\n• Adjust watering schedule\n• Consult agricultural expert for severe cases',
+                  ),
+                ],
               ],
             ),
           ),

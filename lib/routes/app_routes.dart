@@ -30,7 +30,10 @@ class AppRoutes {
     } else if (routeName == cropInfo) {
       final args = routeSettings.arguments as Map<String, dynamic>?;
       return MaterialPageRoute(
-        builder: (_) => CropInfoScreen(cropType: args?['cropType'] as String?),
+        builder: (_) => CropInfoScreen(
+          cropType: args?['cropType'] as String?,
+          diseaseName: args?['diseaseName'] as String?,
+        ),
       );
     } else if (routeName == settings) {
       return MaterialPageRoute(builder: (_) => const SettingsScreen());

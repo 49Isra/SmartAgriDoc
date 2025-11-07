@@ -18,7 +18,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   final List<Widget> _screens = [
     const _HomeContent(),
-    const _AnalysisTab(),
+    // const _AnalysisTab(),
     const _InfoTab(),
     const _SettingsTab(),
   ];
@@ -41,10 +41,10 @@ class _HomeScreenState extends State<HomeScreen> {
         ).colorScheme.onSurface.withOpacity(0.6),
         items: const [
           BottomNavigationBarItem(icon: Icon(Icons.home), label: 'Home'),
-          BottomNavigationBarItem(
-            icon: Icon(Icons.analytics),
-            label: 'Analysis',
-          ),
+          // BottomNavigationBarItem(
+          //   icon: Icon(Icons.analytics),
+          //   label: 'Analysis',
+          // ),
           BottomNavigationBarItem(icon: Icon(Icons.info), label: 'Info'),
           BottomNavigationBarItem(
             icon: Icon(Icons.settings),

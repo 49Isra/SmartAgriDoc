@@ -24,7 +24,7 @@ class AppRoutes {
       return MaterialPageRoute(
         builder: (_) => AnalysisScreen(
           imagePath: args?['imagePath'] as String?,
-          cropType: args?['cropType'] as String?,
+
         ),
       );
     } else if (routeName == cropInfo) {

@@ -13,46 +13,46 @@ class PlantDiseaseService {
   static const String _modelPath = 'assets/models/plant_disease_model.tflite';
 
   /// Disease class labels - 38 classes matching PlantVillage dataset
-  /// These must match the exact order of your model's output classes
+  /// IMPORTANT: These must match the exact order from your labels.txt file
   static const List<String> _classLabels = [
-    'Tomato - Bacterial Spot', // 0
-    'Tomato - Early Blight', // 1
-    'Tomato - Late Blight', // 2
-    'Tomato - Leaf Mold', // 3
-    'Tomato - Septoria Leaf Spot', // 4
-    'Tomato - Spider Mites', // 5
-    'Tomato - Target Spot', // 6
-    'Tomato - Mosaic Virus', // 7
-    'Tomato - Yellow Leaf Curl Virus', // 8
-    'Tomato - Healthy', // 9
-    'Potato - Early Blight', // 10
-    'Potato - Late Blight', // 11
-    'Potato - Healthy', // 12
-    'Pepper - Bacterial Spot', // 13
-    'Pepper - Healthy', // 14
-    'Corn - Cercospora Leaf Spot', // 15
-    'Corn - Common Rust', // 16
-    'Corn - Northern Leaf Blight', // 17
-    'Corn - Healthy', // 18
-    'Grape - Black Rot', // 19
-    'Grape - Esca', // 20
-    'Grape - Leaf Blight', // 21
-    'Grape - Healthy', // 22
-    'Apple - Apple Scab', // 23
-    'Apple - Black Rot', // 24
-    'Apple - Cedar Apple Rust', // 25
-    'Apple - Healthy', // 26
-    'Cherry - Powdery Mildew', // 27
-    'Cherry - Healthy', // 28
-    'Peach - Bacterial Spot', // 29
-    'Peach - Healthy', // 30
-    'Strawberry - Leaf Scorch', // 31
-    'Strawberry - Healthy', // 32
-    'Orange - Haunglongbing', // 33
-    'Soybean - Healthy', // 34
-    'Squash - Powdery Mildew', // 35
-    'Raspberry - Healthy', // 36
-    'Blueberry - Healthy', // 37
+    'Apple Apple scab',
+    'Apple Black rot',
+    'Apple Cedar apple rust',
+    'Apple healthy',
+    'Blueberry healthy',
+    'Cherry (including sour) Powdery mildew',
+    'Cherry (including sour) healthy',
+    'Corn (maize) Cercospora leaf spot Gray leaf spot',
+    'Corn (maize) Common rust',
+    'Corn (maize) Northern Leaf Blight',
+    'Corn (maize) healthy',
+    'Grape Black rot',
+    'Grape Esca (Black Measles)',
+    'Grape Leaf blight (Isariopsis Leaf Spot)',
+    'Grape healthy',
+    'Orange Haunglongbing (Citrus greening)',
+    'Peach Bacterial spot',
+    'Peach healthy',
+    'Pepper bell Bacterial spot',
+    'Pepper bell healthy',
+    'Potato Early blight',
+    'Potato Late blight',
+    'Potato healthy',
+    'Raspberry healthy',
+    'Soybean healthy',
+    'Squash Powdery mildew',
+    'Strawberry Leaf scorch',
+    'Strawberry healthy',
+    'Tomato Bacterial spot',
+    'Tomato Early blight',
+    'Tomato Late blight',
+    'Tomato Leaf Mold',
+    'Tomato Septoria leaf spot',
+    'Tomato Spider mites Two-spotted spider mite',
+    'Tomato Target Spot',
+    'Tomato Tomato Yellow Leaf Curl Virus',
+    'Tomato Tomato mosaic virus',
+    'Tomato healthy',
   ];
 
   /// Load the TFLite model from assets
@@ -106,23 +106,21 @@ class PlantDiseaseService {
     }
 
     try {
-      // Preprocess image
+      // Preprocess image (returns [1, 128, 128, 3])
       final input = ImageProcessor.preprocessImage(imagePath);
 
       // Get input and output tensor information
       final inputTensor = _interpreter!.getInputTensor(0);
       final outputTensor = _interpreter!.getOutputTensor(0);
 
-      // Prepare input buffer
-      final inputBuffer = input.reshape(inputTensor.shape);
+      print('Input tensor shape: ${inputTensor.shape}');
+      print('Output tensor shape: ${outputTensor.shape}');
 
-      // Prepare output buffer
-      final outputShape = outputTensor.shape;
-      final outputSize = outputShape.reduce((a, b) => a * b);
-      final outputBuffer = List.filled(outputSize, 0.0).reshape(outputShape);
+      // Prepare output buffer for [1, 38] shape
+      var outputBuffer = List.filled(1, List.filled(38, 0.0));
 
       // Run inference
-      _interpreter!.run(inputBuffer, outputBuffer);
+      _interpreter!.run(input, outputBuffer);
 
       // Parse predictions
       final predictions = _parsePredictions(outputBuffer);
@@ -151,74 +149,114 @@ class PlantDiseaseService {
   }
 
   /// Parse model output to extract predictions
-  /// Model outputs probability distribution, use argmax to get predicted class
-  static List<PredictionResult> _parsePredictions(List output) {
-    // Extract probability distribution [batch_size, num_classes]
-    // Output shape: [1, num_classes] - we take the first batch
-    final probabilities = output[0] as List;
+  /// Model outputs probability distribution over 38 classes
+  static List<PredictionResult> _parsePredictions(dynamic output) {
+    // Debug: Check output structure
+    print('Raw output type: ${output.runtimeType}');
 
-    // Debug: Print output shape and first few values
-    print('Model output shape: [${output.length}, ${probabilities.length}]');
-    print('Expected 38 classes, got ${probabilities.length}');
-    if (probabilities.length != 38) {
-      print(
-        '⚠️ WARNING: Model output has ${probabilities.length} classes, expected 38!',
-      );
+    // The output from TFLite is typically a List<List<double>> for batch predictions
+    // Shape: [batch_size, num_classes] = [1, 38]
+    List<double> probabilities;
+
+    if (output is List) {
+      if (output.isNotEmpty && output[0] is List) {
+        // Standard format: [[probabilities]]
+        probabilities = List<double>.from(
+          output[0].map((e) => (e as num).toDouble()),
+        );
+      } else {
+        // Direct format: [probabilities]
+        probabilities = List<double>.from(
+          output.map((e) => (e as num).toDouble()),
+        );
+      }
+    } else {
+      throw Exception('Unexpected output format: ${output.runtimeType}');
     }
 
-    // Convert probabilities to List<double> and find argmax (index with max probability)
-    final probList = probabilities.map((p) => p as double).toList();
+    // Debug: Print output info
+    print('Number of classes: ${probabilities.length}');
+    if (probabilities.length != 38) {
+      print('⚠️ WARNING: Expected 38 classes, got ${probabilities.length}');
+    }
 
-    // Find argmax - index with highest probability (equivalent to tf.argmax)
-    double maxProb = probList[0];
-    int argmaxIndex = 0;
-    for (int i = 1; i < probList.length; i++) {
-      if (probList[i] > maxProb) {
-        maxProb = probList[i];
-        argmaxIndex = i;
+    // Print first 5 probabilities for debugging
+    print(
+      'First 5 probabilities: ${probabilities.take(5).map((p) => p.toStringAsFixed(4)).join(", ")}',
+    );
+
+    // Find the index with highest probability (argmax)
+    double maxProb = 0.0;
+    int maxIndex = 0;
+    for (int i = 0; i < probabilities.length; i++) {
+      if (probabilities[i] > maxProb) {
+        maxProb = probabilities[i];
+        maxIndex = i;
       }
     }
 
     // Debug: Print top prediction
     print(
-      'Top prediction: Index $argmaxIndex, Confidence: ${(maxProb * 100).toStringAsFixed(2)}%, Label: ${argmaxIndex < _classLabels.length ? _classLabels[argmaxIndex] : "OUT OF RANGE"}',
+      'Top prediction: Index $maxIndex, Confidence: ${(maxProb * 100).toStringAsFixed(2)}%',
     );
+    if (maxIndex < _classLabels.length) {
+      print('Disease: ${_classLabels[maxIndex]}');
+    }
 
-    // Create indexed list of [index, confidence] for all classes
-    final indexedProbs = probList
-        .asMap()
-        .entries
-        .map((e) => {'index': e.key, 'confidence': e.value})
-        .toList();
+    // Create list of all predictions with their indices and confidences
+    List<Map<String, dynamic>> allPredictions = [];
+    for (int i = 0; i < probabilities.length && i < _classLabels.length; i++) {
+      allPredictions.add({
+        'index': i,
+        'confidence': probabilities[i],
+        'disease': _classLabels[i],
+      });
+    }
 
-    // Sort by confidence (descending) to get top predictions
-    indexedProbs.sort(
+    // Sort by confidence (highest first)
+    allPredictions.sort(
       (a, b) =>
           (b['confidence'] as double).compareTo(a['confidence'] as double),
     );
 
     // Get top 3 predictions
-    final topPredictions = indexedProbs.take(3).map((entry) {
-      final index = entry['index'] as int;
-      final confidence = entry['confidence'] as double;
-
-      // Get disease name from class labels
-      String diseaseName;
-      if (index >= 0 && index < _classLabels.length) {
-        diseaseName = _classLabels[index];
-      } else {
-        // Fallback if index is out of range
-        diseaseName = 'Unknown Disease (Class $index)';
-      }
-
+    final topPredictions = allPredictions.take(3).map((pred) {
       return PredictionResult(
-        diseaseName: diseaseName,
-        confidence: confidence,
-        severity: PredictionResult.getSeverityFromConfidence(confidence),
+        diseaseName: pred['disease'] as String,
+        confidence: pred['confidence'] as double,
+        severity: PredictionResult.getSeverityFromConfidence(
+          pred['confidence'] as double,
+        ),
       );
     }).toList();
 
+    // Debug: Print top 3 predictions
+    print('Top 3 predictions:');
+    for (var i = 0; i < topPredictions.length; i++) {
+      final pred = topPredictions[i];
+      print(
+        '  ${i + 1}. ${pred.diseaseName}: ${(pred.confidence * 100).toStringAsFixed(2)}%',
+      );
+    }
+
     return topPredictions;
+  }
+
+  /// Load class labels from labels.txt file
+  /// Call this if you want to load labels dynamically from file
+  static Future<List<String>> loadLabelsFromFile() async {
+    try {
+      // This would load from your labels.txt file
+      // For now, using the hardcoded list above
+      //
+      // final labelsData = await rootBundle.loadString('assets/labels.txt');
+      // return labelsData.split('\n').where((l) => l.isNotEmpty).toList();
+
+      return _classLabels;
+    } catch (e) {
+      print('Error loading labels: $e');
+      return _classLabels; // Fall back to hardcoded labels
+    }
   }
 
   /// Dispose of the interpreter

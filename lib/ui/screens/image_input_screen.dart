@@ -1,7 +1,6 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
-import '../../core/constants/app_constants.dart';
 import '../../routes/app_routes.dart';
 import '../widgets/custom_button.dart';
 
@@ -121,62 +120,52 @@ class _ImageInputScreenState extends State<ImageInputScreen> {
               const SizedBox(height: 32),
 
               // Crop Type Selection
-              Text(
-                'Select Crop Type',
-                style: theme.textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
+              // Text(
+              //   'Select Crop Type',
+              //   style: theme.textTheme.titleMedium?.copyWith(
+              //     fontWeight: FontWeight.bold,
+              //   ),
+              // ),
 
-              const SizedBox(height: 16),
+              // const SizedBox(height: 16),
 
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: AppConstants.cropTypes.map((crop) {
-                  final isSelected = _selectedCropType == crop;
-                  return FilterChip(
-                    label: Text(crop),
-                    selected: isSelected,
-                    onSelected: (selected) {
-                      setState(() {
-                        _selectedCropType = selected ? crop : null;
-                      });
-                    },
-                    selectedColor: theme.colorScheme.primary,
-                    labelStyle: TextStyle(
-                      color: isSelected
-                          ? theme.colorScheme.onPrimary
-                          : theme.colorScheme.onSurface,
-                    ),
-                  );
-                }).toList(),
-              ),
+              // Wrap(
+              //   spacing: 8,
+              //   runSpacing: 8,
+              //   children: AppConstants.cropTypes.map((crop) {
+              //     final isSelected = _selectedCropType == crop;
+              //     return FilterChip(
+              //       label: Text(crop),
+              //       selected: isSelected,
+              //       onSelected: (selected) {
+              //         setState(() {
+              //           _selectedCropType = selected ? crop : null;
+              //         });
+              //       },
+              //       selectedColor: theme.colorScheme.primary,
+              //       labelStyle: TextStyle(
+              //         color: isSelected
+              //             ? theme.colorScheme.onPrimary
+              //             : theme.colorScheme.onSurface,
+              //       ),
+              //     );
+              //   }).toList(),
+              // ),
 
-              const SizedBox(height: 32),
+              // const SizedBox(height: 32),
 
               // Analyze Now Button
               CustomButton(
                 text: 'Analyze Now',
                 icon: Icons.search,
-                onPressed: _selectedCropType != null
-                    ? () {
-                        Navigator.pushNamed(
-                          context,
-                          AppRoutes.analysis,
-                          arguments: {
-                            'imagePath': _pickedImage!.path,
-                            'cropType': _selectedCropType,
-                          },
-                        );
-                      }
-                    : () {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(
-                            content: Text('Please select a crop type'),
-                          ),
-                        );
-                      },
+                onPressed: () {
+                  Navigator.pushNamed(
+                    context,
+                    AppRoutes.analysis,
+                    arguments: {'imagePath': _pickedImage!.path},
+                  );
+                },
+
                 width: double.infinity,
                 backgroundColor: _selectedCropType != null
                     ? null

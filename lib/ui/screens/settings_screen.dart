@@ -25,43 +25,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
       body: ListView(
         padding: const EdgeInsets.symmetric(vertical: 8),
         children: [
-          // Profile Section
-          Padding(
-            padding: const EdgeInsets.all(16),
-            child: Text(
-              'Profile',
-              style: theme.textTheme.titleLarge?.copyWith(
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-          ),
-
-          Card(
-            margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-            child: ListTile(
-              leading: CircleAvatar(
-                backgroundColor: theme.colorScheme.primary.withOpacity(0.1),
-                radius: 30,
-                child: Icon(
-                  Icons.person,
-                  size: 32,
-                  color: theme.colorScheme.primary,
-                ),
-              ),
-              title: const Text('Farmer Profile'),
-              subtitle: const Text('Tap to view/edit profile'),
-              trailing: Icon(
-                Icons.chevron_right,
-                color: theme.colorScheme.onSurface.withOpacity(0.4),
-              ),
-              onTap: () {
-                _showProfileDialog(context);
-              },
-            ),
-          ),
-
-          const SizedBox(height: 8),
-
           // Appearance Section
           Padding(
             padding: const EdgeInsets.all(16),
@@ -92,34 +55,33 @@ class _SettingsScreenState extends State<SettingsScreen> {
           const SizedBox(height: 8),
 
           // Privacy & Security Section
-          Padding(
-            padding: const EdgeInsets.all(16),
-            child: Text(
-              'Privacy & Security',
-              style: theme.textTheme.titleLarge?.copyWith(
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-          ),
+          // Padding(
+          //   padding: const EdgeInsets.all(16),
+          //   child: Text(
+          //     'Privacy & Security',
+          //     style: theme.textTheme.titleLarge?.copyWith(
+          //       fontWeight: FontWeight.bold,
+          //     ),
+          //   ),
+          // ),
 
-          Card(
-            margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-            child: SwitchListTile(
-              title: const Text('Data Privacy'),
-              subtitle: const Text('Keep all data stored locally on device'),
-              value: _dataPrivacyEnabled,
-              onChanged: (value) {
-                setState(() {
-                  _dataPrivacyEnabled = value;
-                });
-              },
-              secondary: Icon(
-                Icons.privacy_tip,
-                color: theme.colorScheme.primary,
-              ),
-            ),
-          ),
-
+          // Card(
+          //   margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+          //   child: SwitchListTile(
+          //     title: const Text('Data Privacy'),
+          //     subtitle: const Text('Keep all data stored locally on device'),
+          //     value: _dataPrivacyEnabled,
+          //     onChanged: (value) {
+          //       setState(() {
+          //         _dataPrivacyEnabled = value;
+          //       });
+          //     },
+          //     secondary: Icon(
+          //       Icons.privacy_tip,
+          //       color: theme.colorScheme.primary,
+          //     ),
+          //   ),
+          // ),
           const SizedBox(height: 8),
 
           // Offline Mode Section
@@ -189,27 +151,26 @@ class _SettingsScreenState extends State<SettingsScreen> {
           const SizedBox(height: 8),
 
           // Storage Section
-          Padding(
-            padding: const EdgeInsets.all(16),
-            child: Text(
-              'Storage',
-              style: theme.textTheme.titleLarge?.copyWith(
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-          ),
+          // Padding(
+          //   padding: const EdgeInsets.all(16),
+          //   child: Text(
+          //     'Storage',
+          //     style: theme.textTheme.titleLarge?.copyWith(
+          //       fontWeight: FontWeight.bold,
+          //     ),
+          //   ),
+          // ),
 
-          InfoCard(
-            title: 'Clear Analysis History',
-            subtitle: 'Remove all stored analysis data',
-            icon: Icons.delete_outline,
-            iconColor: Colors.red,
-            onTap: () {
-              _showClearHistoryDialog(context);
-            },
-          ),
-
-          const SizedBox(height: 8),
+          // InfoCard(
+          //   title: 'Clear Analysis History',
+          //   subtitle: 'Remove all stored analysis data',
+          //   icon: Icons.delete_outline,
+          //   iconColor: Colors.red,
+          //   onTap: () {
+          //     _showClearHistoryDialog(context);
+          //   },
+          // ),
+          // const SizedBox(height: 8),
 
           // About Section
           Padding(
@@ -383,12 +344,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('Contact Support'),
-        content: const Text(
-          'For support, questions, or feedback:\n\n'
-          'Email: support@smartagridoc.com\n'
-          'Phone: +1 (555) 123-4567\n\n'
-          'We typically respond within 24 hours.',
-        ),
+        content: const Text("Comming soon"),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
